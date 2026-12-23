@@ -1,0 +1,12 @@
+*
+!package.json
+!package-lock.json
+!db
+!server
+!web
+!docker
+!.npmrc
+# never, wherever they are
+**/.env*
+**/*.db
+**/*.tgz

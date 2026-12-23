@@ -1,0 +1,15 @@
+node_modules/
+.DS_Store
+.env*
+# Contains purchase prices
+data/
+Notes/
+# Backups hold purchase prices and visitors' emails
+*.tgz
+*.db
+*.db-*
+# Built by "npm run build" and by Docker
+web/public/site.js
+# Stock photos, not ours to publish
+db/angles/
+db/launch/

@@ -1,0 +1,24 @@
+{
+  "name": "kickfolio",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "esbuild web/src/main.js --bundle --minify --format=iife --loader:.json=json --loader:.svg=text --outfile=web/public/site.js",
+    "seed": "node scripts/seed.mjs && node scripts/import-content.mjs",
+    "start": "node server/index.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.13",
+    "hono": "5.0.5",
+    "libheif-js": "1.23.7",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  }
+}

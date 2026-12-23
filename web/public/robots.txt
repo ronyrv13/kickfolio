@@ -1,0 +1,3 @@
+# A private collection. Please do not crawl it.
+User-agent: *
+Disallow: /

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rony’s Kickfolio, a sneaker collection</title>
+<meta name="description" content="Rony’s sneaker collection, box by box, from the first pair to the latest.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<a class="skip" href="#collection">Skip to the collection</a>
+<nav class="bar" aria-label="Main">
+  <a href="#collection">Collection</a>
+  <a href="#grails">Grails</a>
+  <a href="#sale" data-sale hidden>For sale</a>
+  <a href="#stories">Stories</a>
+  <a href="#gallery" data-gallery hidden>Photos</a>
+  <a href="#coming" class="can-go">On the way</a>
+  <a href="#about">About</a>
+  <a href="#hello">Guestbook</a>
+</nav>
+
+<svg class="defs" aria-hidden="true"><defs><linearGradient id="gloss" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="92"><stop offset=".08" stop-color="#fff" stop-opacity=".5"/><stop offset=".46" stop-color="#fff" stop-opacity=".06"/><stop offset=".56" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><pattern id="grain" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 2q2-2 4 0t3 0M1 5.5q2-1.6 3.4 0t2.6-.4" fill="none" stroke="#000" stroke-opacity=".16" stroke-width=".7"/></pattern></defs></svg>
+<main>
+  <section class="chapter" id="wall">
+    <div class="pin">
+      <div class="strip" id="strip" aria-hidden="true"></div>
+      <div class="words">
+        <h1 class="sr">Rony’s Kickfolio, a sneaker collection</h1>
+        <div class="title" id="title" aria-hidden="true">Rony’s Kickfolio</div>
+        <div class="tally">
+          <span id="count"></span>
+          <div class="lines">
+            <p class="line" id="intro"><span>pairs of sneakers and counting <a id="hero-sale" class="saletag" href="#sale" data-sale hidden></a></span> <a class="button" href="#collection">See the collection</a></p>
+            <p class="line caption is-off" id="caption" aria-hidden="true"><em>pairs so far</em><b></b><span></span></p>
+          </div>
+        </div>
+      </div>
+      <canvas id="stage" aria-hidden="true"></canvas>
+    </div>
+  </section>
+
+  <section class="collection" id="collection">
+    <div class="wrap">
+      <h2>Pick a box</h2>
+      <div class="tools">
+        <div class="chips" id="brands" role="group" aria-label="Brand"></div>
+        <div class="chips" id="view" role="group" aria-label="Show as"><button class="chip" type="button" value="boxes" aria-pressed="true">Boxes</button><button class="chip" type="button" value="photos" aria-pressed="false">Shoes</button></div>
+        <div class="fields">
+          <label>Search <input id="search" type="search" placeholder="Jordan 4, olive, FV5029" autocomplete="off"></label>
+          <label>Order
+            <select id="sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">By name</option></select>
+          </label>
+        </div>
+      </div>
+      <p class="result" id="result" role="status"></p>
+      <div class="grid" id="grid"></div>
+      <button class="button" id="more" type="button">Show all</button>
+      <noscript><p>The collection needs JavaScript to load in this sketch.</p></noscript>
+    </div>
+  </section>
+
+  <section class="grails" id="grails">
+    <div class="wrap grails-head">
+      <h2>Holy grails</h2>
+      <div class="rail-buttons"><button class="button" id="rail-back" type="button">Back</button><button class="button" id="rail-on" type="button">Next</button></div>
+    </div>
+    <ol class="rail" id="rail" tabindex="0" aria-label="Holy grails, from first to tenth"></ol>
+  </section>
+
+  <section class="sale" id="sale" data-sale hidden>
+    <div class="wrap"><h2>Up for grabs</h2><p>I will never wear all of these. Open a pair and make an offer.</p></div>
+    <ul class="wire" id="wire"></ul>
+  </section>
+
+  <section class="stories" id="stories">
+    <div class="wrap">
+      <article class="lead">
+        <h2>When I bought them</h2>
+        <div class="chips" id="years" role="group" aria-label="Year"></div>
+        <p id="year-said" role="status"></p>
+        <ol class="year" id="year"></ol>
+      </article>
+      <div class="posts" id="posts"></div>
+    </div>
+  </section>
+
+  <section class="gallery" id="gallery" data-gallery hidden>
+    <div class="wrap"><h2>From my camera roll</h2><div id="gallery-note"></div></div>
+    <div class="prints" id="prints"></div>
+  </section>
+
+  <section class="cost" id="cost">
+    <div class="wrap">
+      <h2>What it has all cost</h2>
+      <div id="cost-clock" class="big"></div>
+      <p class="sr" id="cost-said"></p>
+      <div id="cost-note"></div>
+    </div>
+  </section>
+
+  <section class="coming" id="coming">
+    <div class="packing-tape" aria-hidden="true"></div>
+    <div class="wrap coming-head">
+      <div><h2>Bought, not here yet</h2><p>These are between a shop in the USA and my door.</p></div>
+      <img src="/this-way-up.svg" alt="" width="260" height="120">
+    </div>
+    <ul class="transit" id="transit"></ul>
+    <div class="belt" aria-hidden="true"></div>
+  </section>
+
+  <section class="about" id="about">
+    <div class="wrap about-head">
+      <h2>Same feet, three sizes</h2>
+      <div class="about-text" id="about-text"></div>
+    </div>
+    <ol class="sizes" id="sizes"></ol>
+  </section>
+
+  <section class="hello" id="hello">
+    <div class="wrap hello-grid">
+      <div>
+        <h2>Which pair would you steal?</h2>
+        <p>No account needed. I read notes before they appear.</p>
+        <ul class="notes" id="notes"></ul>
+      </div>
+      <form id="guestbook">
+        <label>Name, if you like <input name="name" maxlength="60" autocomplete="nickname"></label>
+        <label class="trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+        <label>Your note <textarea name="note" rows="4" maxlength="1000" required></textarea></label>
+        <button class="button" type="submit">Leave a note</button>
+        <p id="sent" role="status"></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p id="footer-sale">Kickfolio is Rony’s own collection. Nothing here is for sale.</p>
+    <p>Brand names, logos and stock photos belong to their owners and only identify the shoes.</p>
+    <p><a href="/privacy">Privacy</a></p>
+    <p><button id="pause" type="button">Pause motion</button></p>
+    <form method="post" action="/auth/out" id="sign-out" hidden><button>Sign out</button></form>
+  </div>
+</footer>
+
+<dialog class="shoe" id="shoe" autofocus tabindex="-1" aria-labelledby="shoe-name">
+  <div class="shoe-grid">
+    <div class="photo"><canvas id="opening" role="img" aria-label="The shoe box opening"></canvas></div>
+    <div class="info">
+      <h2 id="shoe-name"></h2>
+      <p id="shoe-model"></p>
+      <dl id="shoe-facts"></dl>
+      <div class="offer" id="offer" hidden></div>
+      <div id="shoe-story" hidden><h3 id="why-head">Why it exists</h3><div id="shoe-why"></div><h3 id="build-head">What it is made of</h3><p id="shoe-build"></p><p class="sources" id="shoe-sources"></p></div>
+      <div class="actions">
+        <span id="like"></span>
+        <button class="quiet" id="prev" type="button">Previous</button>
+        <button class="quiet" id="next" type="button">Next</button>
+        <form method="dialog"><button class="quiet">Close</button></form>
+      </div>
+    </div>
+  </div>
+  <div class="photo-row" id="shoe-photos"></div>
+</dialog>
+<dialog class="viewer" id="viewer" aria-label="Photo">
+  <img id="viewer-img" alt="">
+  <div class="viewer-bar"><button class="button" id="viewer-prev" type="button">Previous</button><span id="viewer-count"></span><button class="button" id="viewer-next" type="button">Next</button><form method="dialog"><button class="button">Close</button></form></div>
+  <div class="talk" id="viewer-talk" hidden></div>
+</dialog>
+<!--DATA-->
+<script src="/money.js" defer></script>
+<script src="/site.js"></script>
+</body>
+</html>

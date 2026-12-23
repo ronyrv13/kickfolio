@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" fill="none" stroke-width="3">
+<defs><g id="t"><path d="M0 20l30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20 30-20 30 20"/></g>
+<g id="all"><use href="#t" y="10"/><use href="#t" y="40"/><use href="#t" y="70"/><use href="#t" y="100"/><use href="#t" y="370"/><use href="#t" y="400"/><use href="#t" y="430"/><use href="#t" y="460"/>
+<circle cx="240" cy="240" r="24"/><circle cx="240" cy="240" r="48"/><circle cx="240" cy="240" r="72"/><circle cx="240" cy="240" r="96"/>
+<path d="M0 150h118M0 180h100M0 210h92M0 240h90M0 270h92M0 300h100M0 330h118M480 150H362M480 180H380M480 210h-92M480 240h-90M480 270h-92M480 300H380M480 330H362"/></g></defs>
+<use href="#all" stroke="#fff" stroke-opacity=".55" y="2"/><use href="#all" stroke="#141a24" stroke-opacity=".16"/></svg>

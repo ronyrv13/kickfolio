@@ -1,0 +1,97 @@
+# line in note | brand | model | nickname | collaborators (comma separated)
+7|Nike|Air Zoom Pegasus 38|Nathan Bell|Nathan Bell
+16|Nike|Dunk High Retro SE|Green|
+24|Nike|Air Force 1 React||
+31|adidas|4DFWD Pulse||
+40|Nike|Air Max Pulse||
+49|Jordan|Air Jordan 1 Retro High OG|Black Toe|
+58|Nike|Vomero 18||
+67|Nike|Pegasus Premium|Metallic Silver|
+76|Nike|Air Tech Challenge 2||
+83|Jordan|Air Jordan 4 Retro|White Cement|
+90|Jordan|Air Jordan 1 High OG|Rare Air|
+97|Jordan|Air Jordan 8 Retro|Aqua|
+104|Nike|Air Max 90 SP|Waves Cyber|Patta
+113|adidas|Yeezy 350 V2|Carbon Beluga|
+120|Jordan|Jordan Spizike Low SE|Bordeaux|
+127|Jordan|Air Jordan 4|Navy|Nike SB
+134|Jordan|Air Jordan 12 Retro|French Blue|
+140|Nike|Air Max 95 Big Bubble|Levi's|Levi's
+146|Jordan|Air Jordan 1 Low|Game Royal|
+154|Jordan|Air Jordan 4 Retro|Undefeated|Undefeated
+160|Nike|Ava Rover||
+166|Jordan|Air Jordan 4 Retro|Cave Stone and Black|
+171|Nike|Air Max 95|Black and Golden Beige|
+177|Jordan|Air Jordan 5 Retro|Fire Red|
+183|Nike|Paul Rodriguez Air Zoom Low||
+190|Jordan|Air Jordan 3 Retro|El Vuelo|
+198|Nike|SB Dunk Low Pro|Persian Violet and Cinnamon|
+204|Jordan|Jordan Trunner||
+210|Nike|Dunk Low Retro|Wizard|
+216|Nike|Vomero Premium||
+222|Asics|GEL-NIMBUS 10.1|18 East|18 East
+228|Asics|GEL-KAYANO 12.1|Gravel Irvine|Up There
+236|Jordan|Air Jordan 40 PF|Chicago|
+242|Nike|Air Max Dn8 x Patta|White Metallic Silver|Patta
+248|Jordan|Air Jordan 11 Retro|Rare Air|
+254|Jordan|Air Jordan 1 Retro Low|Zion Williamson Voodoo|
+260|Nike|LeBron XXIII EP|Grand Opening|
+266|Nike|SB Air Max 95|Eric Koston|Eric Koston
+272|Jordan|Air Jordan 1 Retro Low|Chicago|
+276|Jordan|Air Jordan 1 Retro Low|Chicago|
+280|Jordan|Air Jordan 10 Retro|Shadow|
+286|adidas|Anthony Edwards 2||
+292|Jordan|Air Jordan 1 Low OG|Better With Time|Nigel Sylvester
+300|Nike|Kobe 9 Low||
+306|Jordan|Air Jordan 4 Retro|Black Cat|
+312|Nike|Air Max '87|Stranger Things|Stranger Things
+318|Nike|Tiempo Legend SE|Ronaldinho Touch of Gold|
+324|Nike|G.T. Future EP||
+330|Jordan|Air Jordan 8 Retro|Bugs Bunny|
+338|Nike|SB Dunk Low Pro|Baroque Brown|
+344|Nike|Mind 001|Mules|
+350|Nike|Mind 002||
+356|Jordan|Air Jordan 9 Retro|Flint Grey and French Blue|
+362|Jordan|Air Jordan 1 Retro Low OG|Olive Green|
+370|Jordan|Air Jordan 5 Retro|Wolf Grey|
+376|Asics|GEL-KAYANO 14|White Hinoki Beige|
+382|adidas|Adistar XLG 2.0||
+390|Nike|Air Max 95 OG Big Bubble|Neon Green|
+398|Nike|Dunk Low|Flash Crimson|
+406|Asics|GEL-NYC|White Soft Sky|atmos
+413|Jordan|Air Jordan 1 Retro Low OG|Banned 2026|
+420|Jordan|Air Jordan 1 Retro High OG SP|Varsity Red Sport Royal|Fragment,Union LA
+429|New Balance|ABZORB 2000|Slate Grey|
+436|Jordan|Air Jordan 5|Black Carolina|
+442|Jordan|Air Jordan 6|Smoky Mauve|A Ma Maniére
+450|Nike|SB Dunk Low|Wolf Grey|Yuto Horigome
+457|adidas|Superstar|Argentina|Lionel Messi
+466|adidas|Campus 00s|World Cup Pack|BAPE
+475|Jordan|Air Jordan 4 Retro OG SP|Brick After Brick|Nigel Sylvester
+482|Saucony|ProGrid Paramount|Science of Wow|a-Feeling
+489|Jordan|Air Jordan 1 Low|Laser|
+496|Gully Labs|Gully Number 001|Baaz Elastico|
+503|Jordan|Air Jordan 5 Retro T23|Tokyo 2025|
+509|New Balance|2011|Bark|Kith
+515|Jordan|Air Jordan 6|Awake NY|Awake NY
+522|Jordan|Air Jordan 1 Retro High|Alaska|Virgil Abloh Archive
+529|Jordan|Air Jordan 1 Retro High OG SP|Chicago Shadow|Union LA
+535|Nike|SB Dunk Low|Matcha|Yuto Horigome
+542|adidas|BadBo 1.0|Night Navy|Bad Bunny
+549|adidas|Gazelle Indoor|Solar Gold|Bad Bunny
+556|adidas|Adistar Control 5|Watermelon Smoothie|Larry June
+567|Nike|NikeCraft General Purpose Shoe|Pine Green University Gold|Tom Sachs
+574|Nike|Air Max 1000.2|Glacier Blue|
+582|Jordan|Air Jordan 1 Retro High OG|Game Royal|
+588|Nike|SB Air Force 1 Low|White Coconut Milk|Yuto Horigome
+597|adidas|Handball Spezial Loafer|Core Black Cloud White Gum|
+604|adidas|Adistar Jellyfish|Onix Aurora|Pharrell Williams
+610|adidas|Adistar Jellyfish|Crystal Sand|Pharrell Williams
+617|Nike|SB Air Force 1|Navy Black|
+623|adidas|BadBo 1.1 Low|Simple Brown|Bad Bunny
+630|Jordan|Air Jordan 4 Retro OG|Bred 2026|
+637|Jordan|Air Jordan 1 Retro Low OG|Rookie of the Year|
+646|Jordan|Air Jordan 11 Retro|Space Jam 2026|
+654|Nike|SB Dunk Low OG|Shout!|DOAF
+661|Jordan|Air Jordan 17 Low|Black Patent|
+669|adidas|Adistar Control 5|Doggy Runner Otto|Unheardof

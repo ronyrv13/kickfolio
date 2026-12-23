@@ -1,0 +1,58 @@
+# Mac:     docker compose up -d --build
+# Server:  docker compose pull && docker compose up -d --no-build     (images from Docker Hub, see README)
+# Public:  docker compose --profile public up -d     (adds the Cloudflare tunnel)
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+services:
+  app:
+    <<: *hardened
+    build: { context: ., target: app }
+    image: ${KICKFOLIO_IMAGE:-kickfolio:local}-app
+    networks: [inner, admin]
+    # The admin answers on this machine only. From elsewhere, use an SSH tunnel or Tailscale.
+    ports: ["127.0.0.1:3001:3001"]
+    environment:
+      TRUST_PROXY: "1"
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes: ["data:/data"]
+    mem_limit: 640m   # a 48-megapixel iPhone photo needs about 350 MB for a moment
+    pids_limit: 200
+
+  proxy:
+    <<: *hardened
+    build: { context: ., target: proxy }
+    image: ${KICKFOLIO_IMAGE:-kickfolio:local}-proxy
+    depends_on: { app: { condition: service_healthy } }
+    networks: [inner, edge]
+    ports: ["${SITE_BIND:-127.0.0.1}:8080:8080"]
+    mem_limit: 128m
+    pids_limit: 100
+
+  # Dials out to Cloudflare, so no port is ever opened to the internet. It can see the proxy, but not the app or the admin.
+  tunnel:
+    <<: *hardened
+    profiles: [public]
+    image: cloudflare/cloudflared:2026.12.2
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: { proxy: { condition: service_healthy } }
+    networks: [edge]
+    mem_limit: 256m
+    pids_limit: 100
+
+networks:
+  inner: { internal: true }   # proxy to app only
+  admin: {}                   # lets the app reach Google and shops, and publishes the admin port
+  edge: {}
+
+volumes:
+  data: { name: kickfolio-data, external: true }
