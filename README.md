@@ -54,6 +54,9 @@ Make a backup first.
 Anything after `?` is left out on purpose, because Google sign-in codes travel there. On the Mac the IP is Docker's own address.
 The visitor's real IP and country show up once traffic comes through Cloudflare. The newest 30 MB is kept.
 
+The app's own log has one line per action (likes, notes, offers, sign-ins, admin changes), Telegram messages and errors:
+`docker compose logs -f --no-log-prefix app`. It never holds names, emails or amounts.
+
 Useful: `docker compose logs -f`, `docker compose down` (keeps the data), `docker compose up -d --build` after changes.
 Backup:
 
@@ -67,7 +70,7 @@ Backup:
 | --- | --- | --- |
 | The program | the two images | yes |
 | Database and photos | the volume `kickfolio-data` | no, moved with a backup file |
-| Google ID and secret, tunnel token | `.env` on each machine | no, read when the containers start |
+| Google ID and secret, Telegram and tunnel tokens | `.env` on each machine | no, read when the containers start |
 
 The free Docker plan has one private repository. It can be shared with another project, because the tags differ:
 `NAME/REPO:kickfolio-app` and `NAME/REPO:kickfolio-proxy`. The other project's tags are not touched.
@@ -149,6 +152,12 @@ Then open http://localhost:3001/admin on the Mac. Close the terminal and it is g
 3. Put the ID and secret in `.env` and restart.
 4. Anyone can sign in. That alone shows no prices. They press "Ask to see it", and you approve or decline under "Who sees prices".
    You can also add an address there yourself.
+
+## Telegram messages
+
+Make a bot with @BotFather, press Start in its chat, and put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`. Then `docker compose up -d --no-build`.
+Settings in the admin has a test button. Offers, notes, comments and requests arrive within seconds, likes are collected for two minutes,
+and there is never more than one message a minute. Email addresses and purchase prices are never sent.
 
 ## Selling a pair
 

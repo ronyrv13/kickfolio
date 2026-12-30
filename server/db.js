@@ -14,7 +14,7 @@ if (fresh) db.exec(readFileSync(new URL('../db/schema.sql', import.meta.url), 'u
 // older databases gain what was added since
 db.exec(readFileSync(new URL('../db/additions.sql', import.meta.url), 'utf8'));
 const FLAG = 'INTEGER NOT NULL DEFAULT 0';
-for (const [table, column, kind] of [['images', 'cut', FLAG], ['images', 'in_box', FLAG], ['images', 'side', 'TEXT'], ['shoes', 'model3d', 'TEXT'], ['shoes', 'build', 'TEXT'], ['stories', 'photos', 'TEXT'],
+for (const [table, column, kind] of [['images', 'cut', FLAG], ['images', 'in_box', FLAG], ['images', 'side', 'TEXT'], ['images', 'hidden', FLAG], ['shoes', 'model3d', 'TEXT'], ['shoes', 'build', 'TEXT'], ['stories', 'photos', 'TEXT'], ['stories', 'own', 'TEXT'],
   ['pairs', 'for_sale', FLAG], ['pairs', 'ask_inr', 'INTEGER'], ['pairs', 'sale_note', 'TEXT'], ['pairs', 'gone', FLAG], ['offers', 'wants_photos', FLAG], ['gallery', 'smudge', 'TEXT']]) {
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${kind}`);
 }
@@ -31,15 +31,25 @@ export function tx(work) {
 export const setting = (key, fallback = null) => one('SELECT value FROM settings WHERE key = ?', key)?.value ?? fallback;
 export const setSetting = (key, value) => run('INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, String(value));
 
+// Once per database: photos taken from a news site are hidden. Each can be shown again in the admin, and stays that way.
+export function hideNewsPhotos() {
+  if (setting('news_photos_hidden')) return;
+  run("UPDATE images SET hidden = 1 WHERE kind = 'stock' AND (credit LIKE 'https://sneakernews.com/%' OR credit LIKE 'https://www.sneakernews.com/%')");
+  setSetting('news_photos_hidden', 1);
+}
+export const isHidden = (name) => Boolean(one('SELECT 1 AS ok FROM images WHERE hidden = 1 AND (file = ? OR side = ?)', name, name));
+
 // side = the name of a turned copy without background, so every shoe points the same way
 const photosOf = (list) => {
-  const show = list.find((i) => i.cut && i.in_box) ?? list.find((i) => i.cut);
-  return { images: list.slice(0, 5).map((i) => i.file), cut: show ? show.side ?? show.file : null };
+  const chosen = list.find((i) => i.in_box), show = chosen ?? list.find((i) => i.cut), cut = show?.cut ? show.side ?? show.file : null;
+  // once there is a photo of mine, the stock ones leave the photo grid; their cut-out still comes out of the box
+  const mine = list.filter((i) => i.kind === 'own'), grid = mine.length ? mine : list;
+  return { images: grid.map((i) => i.file), cut, face: cut ? null : (chosen ?? grid[0])?.file ?? null }; // face: the whole photo, when it has no cut-out
 };
 // What any visitor may see. Columns are named one by one, so money can never slip in.
 export function publicData() {
   const stock = setting('show_stock', '1') === '1';
-  const images = Map.groupBy(all(`SELECT shoe_id, file, kind, cut, in_box, side FROM images ${stock ? '' : "WHERE kind = 'own'"} ORDER BY kind = 'own' DESC, position, id`), (i) => i.shoe_id);
+  const images = Map.groupBy(all(`SELECT shoe_id, file, kind, cut, in_box, side FROM images WHERE hidden = 0 ${stock ? '' : "AND kind = 'own'"} ORDER BY kind = 'own' DESC, position, id`), (i) => i.shoe_id);
   const likes = new Map(all('SELECT shoe_id, count(*) AS n FROM likes GROUP BY shoe_id').map((r) => [r.shoe_id, r.n]));
   const pairs = all(`SELECT p.id, s.id AS shoe, s.slug, s.brand, s.model, s.nickname, s.sku, s.colorway, s.release_type AS type,
       s.released_on AS released, s.designers, s.launch_story AS story, s.build, s.source_urls AS sources, s.grail_rank AS grail, s.model3d,
@@ -50,7 +60,7 @@ export function publicData() {
     .map((p) => ({ ...p, likes: likes.get(p.shoe) ?? 0, ...photosOf(images.get(p.shoe) ?? []) }));
   return {
     pairs,
-    stories: all('SELECT title, body, shoes, source_url AS source, photos FROM stories WHERE published = 1 ORDER BY position, id').map((s) => ({ ...s, photos: stock && s.photos ? s.photos.split(',') : [] })),
+    stories: all('SELECT slug, title, body, shoes, source_url AS source, photos FROM stories WHERE published = 1 ORDER BY position, id').map((s) => ({ ...s, photos: stock && s.photos ? s.photos.split(',') : [] })),
     notes: all("SELECT display_name AS name, body, created_at AS at FROM comments WHERE status = 'approved' ORDER BY id DESC LIMIT 30"),
     about: setting('about', ''),
   };

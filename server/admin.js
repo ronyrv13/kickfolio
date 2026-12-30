@@ -3,7 +3,8 @@ import { html, raw } from 'hono/html';
 import { all, cost, one, run, setSetting, setting, tx } from './db.js';
 import { checkAdmin, dropAdminSessions, ip, limited, members, session, setAdminPassword, signIn, signOut } from './auth.js';
 import { addToGallery, dropFromGallery, gallery } from './gallery.js';
-import { addPhoto, boxPhoto, dropModel, firstPhoto, removePhoto, setModel, turnPhoto } from './photos.js';
+import { telegramReady, tryTelegram } from './notify.js';
+import { addPhoto, boxPhoto, dropModel, firstPhoto, removePhoto, savePicture, dropPicture, setModel, turnPhoto } from './photos.js';
 import { codeOk, download, lookup } from './lookup.js';
 
 const inr = (n) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
@@ -144,8 +145,8 @@ export function adminRoutes(app) {
     const s = one('SELECT * FROM shoes WHERE id = ?', Number(c.req.param('id'))); if (!s) return c.notFound();
     const collab = all('SELECT name FROM collaborators WHERE shoe_id = ?', s.id).map((x) => x.name).join(', ');
     const photos = all("SELECT * FROM images WHERE shoe_id = ? ORDER BY kind = 'own' DESC, position, id", s.id);
-    const rises = (photos.find((p) => p.cut && p.in_box) ?? photos.find((p) => p.cut))?.id;
-    return shell(c, [s.model, s.nickname].filter(Boolean).join(' '), html`<p><a href="/admin">All pairs</a></p>${lists()}<h2>Photos</h2><div class="photos">${photos.map((p) => html`<figure><img src="/media/${p.side ? `${p.side}-c` : `${p.file}-s`}.webp" alt=""><figcaption>${p.kind === 'own' ? 'Yours' : 'Stock'}${p.id === rises ? ', rises from the box' : ''}</figcaption>${p.cut && p.id !== rises ? html`<form method="post" action="/admin/photo/${p.id}/box"><button class="quiet">Use in the box</button></form>` : ''}${p.cut ? html`<form method="post" action="/admin/photo/${p.id}/turn"><button class="quiet">Turn it round</button></form>` : ''}<form method="post" action="/admin/photo/${p.id}/kind"><button class="quiet">${p.kind === 'own' ? 'Mark as stock' : 'Mark as mine'}</button></form><form method="post" action="/admin/photo/${p.id}/first"><button class="quiet">Show first</button></form><form method="post" action="/admin/photo/${p.id}/delete"><button class="quiet">Delete</button></form></figure>`)}</div>
+    const rises = (photos.find((p) => !p.hidden && p.in_box) ?? photos.find((p) => !p.hidden && p.cut))?.id;
+    return shell(c, [s.model, s.nickname].filter(Boolean).join(' '), html`<p><a href="/admin">All pairs</a></p>${lists()}<h2>Photos</h2><div class="photos">${photos.map((p) => html`<figure><a class="zoom" href="/media/${p.side ? `${p.side}-c` : p.file}.webp" aria-label="View full screen"><img src="/media/${p.side ? `${p.side}-c` : `${p.file}-s`}.webp" alt=""></a><figcaption>${p.kind === 'own' ? 'Yours' : 'Stock'}${p.hidden ? html`, <b>hidden</b>` : ''}${p.id === rises ? ', <b>used in the box</b>' : ''}</figcaption>${!p.hidden && p.id !== rises ? html`<form method="post" action="/admin/photo/${p.id}/box"><button class="quiet">Use in box and sale line</button></form>` : ''}${p.cut ? html`<form method="post" action="/admin/photo/${p.id}/turn"><button class="quiet">Turn it round</button></form>` : ''}<form method="post" action="/admin/photo/${p.id}/kind"><button class="quiet">${p.kind === 'own' ? 'Mark as stock' : 'Mark as mine'}</button></form><form method="post" action="/admin/photo/${p.id}/hide"><button class="quiet">${p.hidden ? 'Show on the site' : 'Hide from the site'}</button></form><form method="post" action="/admin/photo/${p.id}/first"><button class="quiet">Show first</button></form><form method="post" action="/admin/photo/${p.id}/delete"><button class="quiet">Delete</button></form></figure>`)}</div>
     <form method="post" action="/admin/shoe/${s.id}/photos" enctype="multipart/form-data" class="inline" data-each="photos"><label>Add photos<input type="file" name="photos" multiple required accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"></label><label class="check"><input type="checkbox" name="stock"> These are stock photos</label><button>Upload</button></form>
     <p><small>Location, date and phone details are removed before a photo is saved. For the main photo, shoot from the side with the toe pointing left, like the others.</small></p>
     <h2>3D model</h2><p>${s.model3d ? 'This shoe has one. It turns all the way round when the box opens.' : 'Optional. A .glb file, up to 25 MB. Without one, the photo gets depth and turns part way.'}</p>
@@ -174,12 +175,13 @@ export function adminRoutes(app) {
     return back(c, `/admin/shoe/${id}`, 'done', 'The model is in the box now.');
   });
   post('/admin/shoe/:id/model/delete', async (c) => { const id = shoeId(c); await dropModel(id); return back(c, `/admin/shoe/${id}`, 'done', 'Model removed.'); });
-  post('/admin/photo/:id/:what{first|delete|box|kind|turn}', async (c) => {
+  post('/admin/photo/:id/:what{first|delete|box|kind|turn|hide}', async (c) => {
     const id = Number(c.req.param('id')), i = one('SELECT shoe_id FROM images WHERE id = ?', id); if (!i) throw new Oops('That photo is gone.');
     const what = c.req.param('what');
     if (what === 'delete') await removePhoto(id); else if (what === 'first') firstPhoto(id); else if (what === 'box') boxPhoto(id); else if (what === 'turn') await turnPhoto(id);
+    else if (what === 'hide') run('UPDATE images SET hidden = 1 - hidden WHERE id = ?', id);
     else run("UPDATE images SET kind = CASE kind WHEN 'own' THEN 'stock' ELSE 'own' END WHERE id = ?", id);
-    return back(c, `/admin/shoe/${i.shoe_id}`, 'done', { delete: 'Photo deleted.', first: 'That photo is first now.', box: 'That one rises from the box now.', kind: 'Changed.', turn: 'It points the other way now. Check that any lettering still reads.' }[what]);
+    return back(c, `/admin/shoe/${i.shoe_id}`, 'done', { delete: 'Photo deleted.', first: 'That photo is first now.', box: 'That one is used in the box and on the sale line now.', kind: 'Changed.', hide: 'Changed. Visitors see it the next time they open the site.', turn: 'It points the other way now. Check that any lettering still reads.' }[what]);
   });
 
   const photoTalk = () => { const l = all("SELECT * FROM gallery_comments ORDER BY status = 'pending' DESC, id DESC LIMIT 200"); return l.length ? html`<h2>On your photos</h2>${l.map((n) => html`<article class="note with-photo"><img src="/gallery/${n.photo_id}/small" alt="" loading="lazy"><div>
@@ -193,15 +195,54 @@ export function adminRoutes(app) {
     return html`<h2>${{ pending: 'Waiting for you', approved: 'On the site', rejected: 'Hidden' }[st]}</h2>${l.length ? l.map((n) => html`<article class="note"><p>${n.body}</p><small>${n.display_name ?? 'No name'}, ${n.created_at}</small><form method="post" action="/admin/notes/${n.id}">${st !== 'approved' ? html`<button name="to" value="approved">Show it</button>` : ''}${st !== 'rejected' ? html`<button class="quiet" name="to" value="rejected">Hide it</button>` : ''}</form></article>`) : html`<p>None.</p>`}`; })}`, 'Notes'));
   post('/admin/notes/:id', (c, f) => { run('UPDATE comments SET status = ? WHERE id = ?', f.to === 'approved' ? 'approved' : 'rejected', Number(c.req.param('id'))); return back(c, '/admin/notes', 'done', 'Done.'); });
 
+  // the pictures beside a story: picked from the photos of the shoes named on it
+  const STORY_PHOTOS = 3;
+  const photosFor = (codes) => (codes ?? '').split(',').map((x) => x.trim()).filter(Boolean).flatMap((sku) => all('SELECT i.file FROM images i JOIN shoes s ON s.id = i.shoe_id WHERE s.sku = ? AND i.hidden = 0 ORDER BY i.kind = \'own\' DESC, i.position, i.id', sku)).map((i) => i.file);
+  const csv = (v) => (v ?? '').split(',').filter(Boolean);
+  const choices = (s, codes = s.shoes) => [...csv(s.own), ...photosFor(codes)];
+  const story = (id) => one('SELECT * FROM stories WHERE id = ?', Number(id)) ?? (() => { throw new Oops('That story is gone.'); })();
+  // its own pictures, for a story about no particular shoe
+  const storyUploads = (s) => html`<form method="post" action="/admin/stories/${s.id}/photos" enctype="multipart/form-data" class="inline" data-each="photos"><label>Add a picture that is not a shoe photo<input type="file" name="photos" multiple required accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"></label><button>Upload to this story</button></form>
+    ${csv(s.own).map((f, i) => html`<form method="post" action="/admin/stories/${s.id}/photos/delete" class="inline"><input type="hidden" name="file" value="${f}"><button class="quiet">Delete uploaded picture ${i + 1}</button></form>`)}`;
+  const storyPhotos = (s) => {
+    const chosen = csv(s.photos), list = choices(s);
+    return list.length ? html`<fieldset class="pick"><legend>Photos beside the story (up to ${STORY_PHOTOS})</legend><input type="hidden" name="picker" value="1">${list.map((f) => html`<label><img src="/media/${f}-s.webp" alt="" loading="lazy"><input type="checkbox" name="photo" value="${f}" ${chosen.includes(f) ? 'checked' : ''}> Show</label>`)}<small>Shoe photos come from the style codes above (save the story after changing them). Upload any other picture below.</small></fieldset>` : '';
+  };
   app.get('/admin/stories', (c) => shell(c, 'Stories', html`${[...all('SELECT * FROM stories ORDER BY position, id'), {}].map((s) => html`<form method="post" class="grid"><h2>${s.id ? s.title : 'New story'}</h2><input type="hidden" name="id" value="${s.id ?? ''}">${field('Title', 'title', s.title, 'required maxlength="120"')}${field('Shoes beside it', 'shoes', s.shoes, 'maxlength="200"', 'Style codes, separated by commas')}${field('Link to a source', 'source_url', s.source_url, 'type="url"')}
-    ${area('Story', 'body', s.body, 'Leave an empty line between paragraphs.', 8)}<label class="check"><input type="checkbox" name="published" ${s.published ? 'checked' : ''}> Show on the site</label><button>Save story</button></form>`)}
+    ${area('Story', 'body', s.body, 'Leave an empty line between paragraphs.', 8)}${s.id ? storyPhotos(s) : ''}<label class="check"><input type="checkbox" name="published" ${s.published ? 'checked' : ''}> Show on the site</label><button>Save story</button></form>${s.id ? storyUploads(s) : ''}`)}
     <form method="post" action="/admin/about" class="grid"><h2>About you</h2>${area('Your story', 'about', setting('about', ''), 'Shown in the About section.', 8)}<button>Save</button></form>`, 'Stories'));
   post('/admin/stories', (c, f) => {
     const title = text(f.title, 120); if (!title) throw new Oops('A story needs a title.');
     const url = /^https:\/\//.test(f.source_url ?? '') ? text(f.source_url, 400) : null, v = [title, text(f.body, 20000) ?? '', text(f.shoes, 200) ?? '', url, f.published ? 1 : 0];
+    let photos = null;
+    if (f.id && f.picker) {
+      const ticked = [].concat(f.photo ?? []), s = story(f.id), allowed = choices(s, f.shoes), before = csv(s.photos);
+      // the ones already there keep their order, new ones follow
+      photos = [...before.filter((x) => ticked.includes(x)), ...ticked.filter((x) => !before.includes(x))].filter((x) => allowed.includes(x));
+      if (photos.length > STORY_PHOTOS) throw new Oops(`Choose up to ${STORY_PHOTOS} photos. Nothing was saved.`);
+    }
+    if (photos) run('UPDATE stories SET photos=? WHERE id=?', photos.join(',') || null, Number(f.id));
     if (f.id) run('UPDATE stories SET title=?, body=?, shoes=?, source_url=?, published=? WHERE id=?', ...v, Number(f.id));
     else run('INSERT INTO stories (title, body, shoes, source_url, published, slug, position) VALUES (?,?,?,?,?,?,(SELECT coalesce(max(position),0)+1 FROM stories))', ...v, `${slugify(title)}-${Date.now().toString(36)}`);
-    return back(c, '/admin/stories', 'done', 'Story saved.');
+    return back(c, '/admin/stories', 'done', f.id ? 'Story saved.' : 'Story saved. You can now add pictures to it.');
+  });
+  post('/admin/stories/:id/photos', async (c, f) => {
+    const { id } = story(c.req.param('id'));
+    let bad = 0;
+    for (const file of [f.photos].flat().filter((x) => x instanceof File && x.size).slice(0, 12)) try {
+      const name = await savePicture(Buffer.from(await file.arrayBuffer())), s = story(id), shown = csv(s.photos);
+      // shown straight away while there is room
+      run('UPDATE stories SET own=?, photos=? WHERE id=?', [...csv(s.own), name].join(','), (shown.length < STORY_PHOTOS ? [...shown, name] : shown).join(',') || null, id);
+    } catch (e) { bad++; console.error('upload:', e.message); }
+    return bad ? back(c, '/admin/stories', 'oops', 'That picture could not be read.') : back(c, '/admin/stories', 'done', 'Picture added.');
+  });
+  post('/admin/stories/:id/photos/delete', async (c, f) => {
+    const s = story(c.req.param('id'));
+    if (!csv(s.own).includes(f.file)) throw new Oops('That picture is not on this story.');
+    const without = (v) => csv(v).filter((x) => x !== f.file).join(',') || null;
+    run('UPDATE stories SET own=?, photos=? WHERE id=?', without(s.own), without(s.photos), s.id);
+    await dropPicture(f.file);
+    return back(c, '/admin/stories', 'done', 'Picture deleted.');
   });
   post('/admin/about', (c, f) => { setSetting('about', text(f.about, 20000) ?? ''); return back(c, '/admin/stories', 'done', 'Saved.'); });
 
@@ -211,7 +252,7 @@ export function adminRoutes(app) {
     return shell(c, 'Gallery', html`<p>Your own photos of anything you like. Only people who sign in with Google can see them.</p>
     <form method="post" enctype="multipart/form-data" class="inline" data-each="photos"><label>Add photos<input type="file" name="photos" multiple required accept="${PHOTOS}"></label><button>Upload</button></form>
     <p><small>iPhone photos (HEIC), JPEG, PNG and WebP. Location, date and phone details are removed before a photo is saved.</small></p>
-    ${l.length ? html`<h2>${l.length} ${l.length === 1 ? 'photo' : 'photos'}</h2><div class="photos">${l.map((p) => html`<figure><img src="/gallery/${p.id}/small" alt="${p.caption ?? ''}" loading="lazy"><small>${p.likes} ${p.likes === 1 ? 'like' : 'likes'}, ${p.comments} ${p.comments === 1 ? 'comment' : 'comments'}</small>
+    ${l.length ? html`<h2>${l.length} ${l.length === 1 ? 'photo' : 'photos'}</h2><div class="photos">${l.map((p) => html`<figure><a class="zoom" href="/gallery/${p.id}/large" aria-label="View full screen"><img src="/gallery/${p.id}/small" alt="${p.caption ?? ''}" loading="lazy"></a><small>${p.likes} ${p.likes === 1 ? 'like' : 'likes'}, ${p.comments} ${p.comments === 1 ? 'comment' : 'comments'}</small>
       <form method="post" action="/admin/gallery/${p.id}"><label>Caption<input name="caption" value="${p.caption ?? ''}" maxlength="140" placeholder="Optional"></label><button name="what" value="caption">Save caption</button><button class="quiet" name="what" value="first">Show first</button><button class="quiet" name="what" value="delete">Delete</button></form></figure>`)}</div>` : html`<p>Nothing here yet. The gallery appears on the site after your first photo.</p>`}`, 'Gallery');
   });
   post('/admin/gallery', async (c, f) => {
@@ -256,8 +297,10 @@ export function adminRoutes(app) {
   });
 
   app.get('/admin/settings', (c) => shell(c, 'Settings', html`<form method="post" class="narrow"><h2>Stock photos</h2><label class="check"><input type="checkbox" name="stock" ${setting('show_stock', '1') === '1' ? 'checked' : ''}> Show stock photos on the site</label><small>They belong to the shops and brands. Turn this off before the site goes public if you have not replaced them.</small><button name="what" value="stock">Save</button></form>
+    <form method="post" class="narrow"><h2>Telegram</h2><p>${telegramReady() ? 'You get a message for offers, notes, comments and requests, and a summary of new likes.' : 'Not set up. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to .env, then restart.'}</p>${telegramReady() ? html`<button name="what" value="telegram">Send a test message</button>` : ''}</form>
     ${process.env.ADMIN_PASSWORD ? html`<p>Your password is set by the container settings.</p>` : html`<form method="post" class="narrow"><h2>Password</h2><label>New password<input type="password" name="password" minlength="10" required autocomplete="new-password"></label><button name="what" value="password">Change it</button></form>`}<form method="post" action="/admin/out"><button class="quiet">Sign out</button></form>`, 'Settings'));
-  post('/admin/settings', (c, f) => {
+  post('/admin/settings', async (c, f) => {
+    if (f.what === 'telegram') { const why = await tryTelegram(); return back(c, '/admin/settings', why ? 'oops' : 'done', why ?? 'Sent. Look at Telegram.'); }
     if (f.what === 'password') { const p = String(f.password ?? ''); if (p.length < 10) throw new Oops('Use at least 10 characters.'); setAdminPassword(p); dropAdminSessions(); return back(c, '/admin/login', 'done', 'Password changed. Sign in again.'); }
     setSetting('show_stock', f.stock ? 1 : 0); return back(c, '/admin/settings', 'done', 'Saved.');
   });

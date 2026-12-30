@@ -3,6 +3,10 @@ import { createWall } from './wall.js';
 import { createOpening } from './opening.js';
 import { createKicker, HIT } from './kicker.js';
 import { logoSvg } from './logos.js';
+import { createSpray } from './spray.js';
+import { createCans } from './cans.js';
+import { createHand } from './hand.js';
+import { stir } from './stir.js';
 import { createRunner } from './runner.js';
 import { createFlip, runUp } from './flip.js';
 import { boot, letter, paintLetter } from './lettering.js';
@@ -36,7 +40,7 @@ const steps = [{ intro: true, count: total, weight: 0.5 }, { count: 1, year: qua
     const n = q.list.length;
     steps.push({ count, year: q.year, tones: best(q.list), head: `${n} new ${n === 1 ? 'pair' : 'pairs'} from ${q.name}`, body: `${n > 3 ? 'Highlights: ' : ''}${say(best(q.list).map((p) => p.short))}`, weight: n > 15 ? 1.3 : 1, close: 1 });
   });
-  steps.push({ count: total, head: 'And counting.', body: `${waiting.length} more are on the way.`, weight: 0.7 });
+  steps.push({ count: total, head: 'And counting.', body: waiting.length ? `${waiting.length} more ${waiting.length === 1 ? 'is' : 'are'} on the way.` : '', weight: 0.7 });
   const sum = steps.reduce((x, s) => x + s.weight, 0);
   let at = 0;
   for (const s of steps) { at += s.weight / sum; s.to = at; }
@@ -67,6 +71,7 @@ function update() {
   stepNow = s;
   wall?.set(s.count, s.close ?? 0);
   if (!wall) roll(s.count);
+  pin.classList.toggle('is-told', !s.intro); spray?.show(Boolean(s.intro));
   intro.classList.toggle('is-off', !s.intro); intro.inert = !s.intro;
   caption.classList.toggle('is-off', Boolean(s.intro));
   if (!s.intro) { $('b', caption).textContent = s.head; $('span', caption).textContent = s.body; }
@@ -85,28 +90,40 @@ function update() {
 roll(still ? total : 0);
 const styles = looks(pairs);
 Promise.all([document.fonts.load('800 40px "Archivo Variable"'), document.fonts.load('600 40px "Fredoka"'), document.fonts.load('700 40px "Fredoka"')]).finally(() => {
+  openSpray();
   measureWords();
-  try { wall = createWall($('#stage'), pairs, { still, top: () => wordsEnd, onCount: roll, onKick: (p, hit) => strike(p, hit) }); }
+  try { wall = createWall($('#stage'), pairs, { still, top: () => wordsEnd, onCount: roll, onKick: (p, hit, e) => strike(p, hit, false, e) }); }
   catch (e) { console.warn('3D wall unavailable', e); chapter.classList.add('no-3d'); }
   runner = createRunner(title, styles);
   stepNow = null; update();
 });
-// push the pointer through the name and the letters get kicked about
-if (!still) pin.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse') return;
-  const l = document.elementsFromPoint(e.clientX, e.clientY).map((n) => n.closest?.('.letter')).find(Boolean);
-  if (l && !l.dataset.near) { l.dataset.near = '1'; boot(l, 0.55); setTimeout(() => delete l.dataset.near, 900); }
-}, { passive: true });
-addEventListener('resize', () => { measureWords(); wall?.resize(); runner?.resize(); });
+// push a pointer or a finger through the name and the letters get kicked about. A tap kicks harder.
+if (!still) stir(pin, ({ x, y, finger, down }) => {
+  if (spray?.painting()) return;
+  const l = document.elementsFromPoint(x, y).map((n) => n.closest?.('.letter')).find(Boolean);
+  if (l && !l.dataset.near) { l.dataset.near = '1'; boot(l, finger && down ? 0.95 : 0.55); setTimeout(() => delete l.dataset.near, 900); }
+});
+addEventListener('resize', () => { measureWords(); wall?.resize(); runner?.resize(); if (stepNow?.intro) spray?.resize(); });
 document.addEventListener('visibilitychange', motion);
 new IntersectionObserver(([e]) => { if (e.isIntersecting) motion(); else runner?.run(false); }).observe(pin);
 
-/* brand strip: two identical runs so the loop has no seam */
-const strip = $('#strip');
-for (let k = 0; k < 2; k++) strip.append(el('div', {}, ...Array.from({ length: 3 }, () => ['Nike', 'Jordan', 'adidas', 'Asics', 'New Balance', 'Saucony', 'Gully Labs'].map(logoSvg)).flat()));
+/* the spray paint wall ---------------------------------------------------------- */
+let spray = null, cans = null, spraySeen = true;
+const breeze = () => spray?.run(!paused && !document.hidden && spraySeen);
+function openSpray() {
+  try {
+    const hand = createHand(pin, { still });
+    cans = createCans($('#cans'), pairs, { still, onPick: hand.take, onUse: () => spray?.leave() });
+    spray = createSpray($('#spray'), { still, hand,
+      signBox: () => { const a = pin.getBoundingClientRect(), b = $('#hint').getBoundingClientRect(); return { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height, up: b.top > $('#cans').getBoundingClientRect().bottom }; }, colour: cans.colour, zone: () => $('.words').offsetTop + title.offsetTop + title.offsetHeight * 1.08,
+      free: (x, y) => !(wall?.at(x, y) >= 0) && !document.elementsFromPoint(x, y).some((n) => n.closest?.('.letter')) });
+    new IntersectionObserver(([e]) => { spraySeen = e.isIntersecting; breeze(); }).observe(pin);
+    document.addEventListener('visibilitychange', breeze); breeze();
+  } catch (e) { console.warn('Spray paint unavailable', e); spray = null; pin.classList.add('no-spray'); }
+}
 $('#pause').addEventListener('click', () => {
   paused = !paused; $('#pause').textContent = paused ? 'Play motion' : 'Pause motion';
-  strip.classList.toggle('is-paused', paused); motion();
+  breeze(); motion();
 });
 $('#pause').hidden = still;
 addEventListener('scroll', update, { passive: true });
@@ -115,16 +132,16 @@ addEventListener('resize', update);
 /* the kick: swing, contact, then the box opens -------------------------------- */
 const kicker = createKicker('#stage.is-hit, .box, .stack button', styles);
 let busy = false;
-function strike(p, hit, fromKeyboard) {
+function strike(p, hit, fromKeyboard, at) {
   if (still || fromKeyboard) { open(p); return; }
   if (busy) return;
-  busy = true; kicker.kick();
+  busy = true; kicker.kick(at);
   setTimeout(hit, HIT);
   setTimeout(() => { busy = false; open(p); }, HIT + 330);
 }
 const knock = (node) => () => node.animate(
   [{ transform: 'none' }, { transform: 'translate(-14px, -8px) rotate(-5deg)' }, { transform: 'translate(5px, 2px) rotate(2deg)' }, { transform: 'none' }], { duration: 330, easing: 'ease-out' });
-const kickable = (node, p) => node.addEventListener('click', (e) => strike(p, knock(node), e.detail === 0));
+const kickable = (node, p) => node.addEventListener('click', (e) => strike(p, knock(node), e.detail === 0, e));
 
 /* one box end, shared by the listing and the smaller lists ------------------ */
 const bars = (p) => el('span', { className: 'bars', ariaHidden: 'true' }, ...p.all.slice(0, 6).map((c) => { const b = el('i'); b.style.background = c; return b; }));
@@ -323,7 +340,7 @@ $('#years').replaceChildren(...years.map((y) => {
   b.addEventListener('click', () => showYear(y)); return b;
 }));
 if (years.length) showYear(years[0]);
-$('#posts').replaceChildren(...site.stories.map((t) => el('article', { className: t.photos.length ? 'feature' : '' },
+$('#posts').replaceChildren(...site.stories.map((t) => el('article', { className: t.photos.length ? `feature${t.slug === 'shout' ? ' oregon' : ''}` : '' },
   t.photos.length ? el('div', { className: 'feature-photos' }, ...t.photos.map((f) => el('img', { src: `/media/${f}.webp`, alt: '', loading: 'lazy' }))) : null, el('h3', { textContent: t.title }),
   ...t.body.split(/\n\s*\n/).filter(Boolean).map((x) => el('p', { textContent: x })),
   el('div', { className: 'twins' }, ...t.shoes.split(',').map((c) => shelf.filter((p) => p.sku === c.trim())).flat().slice(0, 4).map(boxEnd)),
@@ -447,20 +464,28 @@ if (site.gallery) {
 }
 
 /* for sale: pairs hanging on the wire ------------------------------------------ */
+// a finger sets a hanging pair swinging
+const swing = (b, dx) => {
+  if (b.dataset.swung || Math.abs(dx) < 2) return; b.dataset.swung = '1'; const a = -Math.sign(dx) * Math.min(24, 9 + Math.abs(dx));
+  b.animate([0, a, -a * 0.7, a * 0.45, -a * 0.25, a * 0.1, 0].map((d) => ({ transform: `rotate(${d}deg)`, easing: 'ease-in-out' })), { duration: 2600 }); setTimeout(() => delete b.dataset.swung, 700);
+};
 const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
 const selling = shelf.filter((p) => p.sale);
 for (const n of document.querySelectorAll('[data-sale]')) n.hidden = !selling.length;
 document.body.classList.toggle('has-sale', selling.length > 0);
+// the cut-out shoe where there is one, else the photograph itself
+function standing(p) { return el('img', { src: `/media/${p.cut ? `${p.cut}-c` : `${p.face ?? p.images[0]}-s`}.webp`, className: p.cut ? '' : 'snap', alt: '', loading: 'lazy' }); }
 if (selling.length) {
   $('#hero-sale').textContent = `${selling.length} for sale`;
   $('#footer-sale').textContent = 'Kickfolio is Rony’s own collection. Only pairs with a yellow tag are for sale.';
   $('#wire').replaceChildren(...selling.map((p, i) => {
     const b = el('button', { type: 'button', ariaLabel: `${p.full}, UK ${p.size}, for sale` });
     b.innerHTML = '<svg class="laces" viewBox="0 0 100 120" aria-hidden="true"><path d="M50 0C44 40 40 78 43 118M50 0c5 42 9 76 6 116"/><path d="M50 2c-9-7-17-2-13 5 3 5 10 0 13-5Zm0 0c9-7 17-2 13 5-3 5-10 0-13-5Z"/></svg>';
-    b.append(p.cut ? el('img', { src: `/media/${p.cut}-c.webp`, alt: '', loading: 'lazy' }) : el('span', { className: 'no-photo', textContent: p.title }),
+    b.append(p.cut || p.images[0] ? standing(p) : el('span', { className: 'no-photo', textContent: p.title }),
       el('span', { className: 'price' }, el('b', { textContent: p.ask ? rupees(p.ask) : 'Make an offer' }), el('span', { textContent: p.sizeText })));
     b.style.setProperty('--i', i % 5);
     b.addEventListener('click', () => open(p));
+    if (!still) stir(b, ({ dx, finger, down }) => { if (finger) swing(b, down ? 12 : dx); });
     const li = el('li', {}, b, el('strong', { textContent: p.title }), el('span', { textContent: p.nickname ? p.model : p.brand }), p.saleNote ? el('span', { textContent: p.saleNote }) : null);
     li.insertAdjacentHTML('afterbegin', '<svg class="cable" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4Q50 40 100 4" vector-effect="non-scaling-stroke"/></svg>');
     return li;
@@ -495,7 +520,7 @@ function offerBox(p) {
 $('#sign-out').hidden = !site.signedIn || site.door === 'admin';
 
 /* on the way ---------------------------------------------------------------- */
-$('#coming').hidden = !waiting.length;
+$('#coming').hidden = $('.can-go').hidden = !waiting.length;
 $('#transit').replaceChildren(...waiting.map((p, i) => {
   const li = el('li', {}, boxEnd(p), el('p', { className: 'waybill' }, el('b', { textContent: p.source ?? 'On its way' }), el('span', { textContent: `Bought ${monthName(p.month)}` })));
   li.style.setProperty('--i', i); return li;
@@ -503,12 +528,14 @@ $('#transit').replaceChildren(...waiting.map((p, i) => {
 new IntersectionObserver(([e], io) => { if (e.isIntersecting) { $('#coming').classList.add('is-in'); io.disconnect(); } }, { threshold: 0.35 }).observe($('#transit'));
 
 /* sizes: a real pair stands at its mark on the tape --------------------------- */
-$('#sizes').replaceChildren(...[...Map.groupBy(pairs, (p) => p.size)].sort((a, b) => a[0] - b[0]).map(([size, l]) => {
-  const p = [...l].filter((x) => x.cut).sort((a, b) => (a.grail ?? 99) - (b.grail ?? 99) || Boolean(b.collab) - Boolean(a.collab) || b.index - a.index)[0];
+// my three sizes, fixed: anything else in the collection is not on the tape
+$('#sizes').replaceChildren(...[10, 10.5, 11].map((size) => {
+  const l = pairs.filter((p) => Number(p.size) === size);
+  const p = [...l].filter((x) => x.cut || x.images[0]).sort((a, b) => Boolean(b.cut) - Boolean(a.cut) || (a.grail ?? 99) - (b.grail ?? 99) || Boolean(b.collab) - Boolean(a.collab) || b.index - a.index)[0];
   const by = [...Map.groupBy(l, (x) => x.brand)].sort((a, b) => b[1].length - a[1].length).slice(0, 3).map(([n, x]) => `${x.length} ${n}`);
   const b = el('button', { type: 'button', ariaLabel: `Show the ${l.length} pairs in UK ${size}` },
-    p ? el('img', { src: `/media/${p.cut}-c.webp`, alt: '', loading: 'lazy' }) : null,
-    el('span', { className: 'mark-at' }, el('b', { textContent: size })), el('strong', { textContent: `${l.length} pairs` }), el('span', { textContent: say(by) }));
+    p ? standing(p) : null,
+    el('span', { className: 'mark-at' }, el('b', { textContent: size })), el('strong', { textContent: `${l.length} ${l.length === 1 ? 'pair' : 'pairs'}` }), el('span', { textContent: say(by) }));
   b.addEventListener('click', () => { search.value = `uk${size}`; all = false; list(); $('#collection').scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); });
   return el('li', {}, b);
 }));

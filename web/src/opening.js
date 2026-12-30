@@ -106,7 +106,7 @@ export function createOpening(canvas, still) {
     const glow = new THREE.Color(pair.grail ? '#ffcf6b' : '#ffe9cf'), tones = [pair.lid, pair.main].map((h) => new THREE.Color(h).lerp(new THREE.Color('#ffffff'), 0.3));
     inside.color = beam.material.color = dust.material.color = glow; rims.forEach((l, i) => { l.color = tones[i]; }); box.add(inside);
     canvas.parentElement.classList.remove('is-lit');
-    if (!pair.cut && !pair.model3d) return;
+    if (!pair.cut && !pair.model3d) { if (pair.images[0]) print(pair.face ?? pair.images[0], mine); return; }
     photo.scale.setScalar(0); mine.photo = null; box.remove(photo);
     mine.round = Boolean(pair.model3d);
     (pair.model3d ? modelShoe(`/media/${pair.model3d}.glb`).catch((e) => { if (!pair.cut) throw e; mine.round = false; return solidShoe(`/media/${pair.cut}-c.webp`, 16); }) : solidShoe(`/media/${pair.cut}-c.webp`, 16)).then(({ group, high, pale = 0.5 }) => {
@@ -114,6 +114,23 @@ export function createOpening(canvas, still) {
       box.add(group); mine.shoe = group; mine.high = high; mine.dim = 1.35 - 1.2 * pale; mine.came = (performance.now() - begun) / 1000;
       if (!live) once();
     }).catch((e) => console.warn('shoe picture unavailable', e));
+  }
+
+  // no cut-out of this shoe: the photograph itself comes out of the box, with a white border like a print
+  function print(file, mine) {
+    const img = new Image();
+    img.onload = () => {
+      if (parts !== mine) return;
+      const k = 900 / Math.max(img.naturalWidth, img.naturalHeight), w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k), edge = 28;
+      const c = document.createElement('canvas'); c.width = w + edge * 2; c.height = h + edge * 2;
+      const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, edge, edge, w, h);
+      const fit = Math.min(2.1 / c.width, 1.7 / c.height), m = mine.photo.material;
+      mine.photo.geometry.dispose(); mine.photo.geometry = new THREE.PlaneGeometry(c.width * fit, c.height * fit);
+      m.map.dispose(); m.map = texture(c);
+      if (!live) once();
+    };
+    img.onerror = () => console.warn('shoe picture unavailable', file);
+    img.src = `/media/${file}.webp`;
   }
 
   function pose(t) {

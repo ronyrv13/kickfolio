@@ -35,7 +35,7 @@ function flap() {
 }
 
 // layout: '#' is a card, anything else is printed between them, e.g. '₹##,##,###'
-export function createFlip(host, layout, look = 'lace') {
+export function createFlip(host, layout, look = 'laced') {
   const cards = [];
   host.classList.add('flip', look); host.setAttribute('aria-hidden', 'true');
   host.replaceChildren(...[...layout].map((ch) => {

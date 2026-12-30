@@ -5,7 +5,6 @@ Waiting on the owner
 - [ ] Second Shout! (UK 9.5): real price paid, and an asking price if wanted
 - [ ] 2025 story, About text; check the SNKRS story and the ten Holy Grails (my picks, editable in the admin)
 - [ ] Site name: an iOS app called KickFolio (sneaker collections too) already exists. Keep or rename before going public
-- [ ] Public address for the site (suggested: kickfolio.ronylabs.net)
 - [x] Google VM: public IP, all incoming traffic blocked (decided)
 - [x] "Through a freight forwarder" removed from the pop-ups and from the public data; only the SNKRS story mentions it, and that story no longer mentions customs
 - [x] Admin accepts iPhone HEIC photos (server/heic.js)
@@ -39,7 +38,11 @@ Build
 - [ ] Confirm two-step login on Google, Cloudflare and Docker Hub
 - [x] Google sign-in app: public redirect address added, app published
 - [x] Old copies and the first sketch removed from the Mac folder
-- [ ] Delete kickfolio-gcp.tgz (Mac, Google VM, homelab) and kickfolio-backup.tgz (homelab) once the homelab is updated
+- [ ] Confirm kickfolio-*.tgz is deleted on the Google VM and the homelab (gone from the Mac)
+- [x] Telegram messages for offers, notes, comments, requests and likes (server/notify.js); needs the two values in .env
+- [ ] Decide: list the site in Google Search? It asks not to be listed today (robots.txt, meta tag, X-Robots-Tag)
+- [ ] Admin from the phone over Tailscale: tag the VM, one rule in, none out
+- [x] Code in a private GitHub repo, homelab refreshed
 - [ ] True 3D models (.glb) for the grails: upload works, models still to be made
 - [x] Google sign-in works with real credentials (on the Mac)
 - [ ] Background cleanup for phone photos inside the container (works on the Mac; the container handles plain backgrounds only)

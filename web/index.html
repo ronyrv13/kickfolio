@@ -26,7 +26,8 @@
 <main>
   <section class="chapter" id="wall">
     <div class="pin">
-      <div class="strip" id="strip" aria-hidden="true"></div>
+      <canvas id="spray" aria-hidden="true"></canvas>
+      <div id="hint" aria-hidden="true"></div>
       <div class="words">
         <h1 class="sr">Rony’s Kickfolio, a sneaker collection</h1>
         <div class="title" id="title" aria-hidden="true">Rony’s Kickfolio</div>
@@ -39,6 +40,7 @@
         </div>
       </div>
       <canvas id="stage" aria-hidden="true"></canvas>
+      <div class="cans" id="cans"></div>
     </div>
   </section>
 
@@ -140,7 +142,7 @@
 <footer>
   <div class="wrap">
     <p id="footer-sale">Kickfolio is Rony’s own collection. Nothing here is for sale.</p>
-    <p>Brand names, logos and stock photos belong to their owners and only identify the shoes.</p>
+    <p id="footer-brands">This is a personal collection. It is not connected to, sponsored by or approved by Nike, Jordan, adidas or any other brand shown here. Brand names, logos and stock photos belong to their owners and only identify the shoes.</p>
     <p><a href="/privacy">Privacy</a></p>
     <p><button id="pause" type="button">Pause motion</button></p>
     <form method="post" action="/auth/out" id="sign-out" hidden><button>Sign out</button></form>

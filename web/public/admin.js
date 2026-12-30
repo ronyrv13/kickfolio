@@ -40,3 +40,19 @@ for (const form of document.querySelectorAll('form[data-each]')) form.addEventLi
   const good = files.length - refused.length, count = `${good} ${good === 1 ? 'photo' : 'photos'} added.`;
   location.href = `${location.pathname}?${new URLSearchParams(refused.length ? { oops: `${count} Not accepted: ${refused.join(', ')}. Use iPhone photos (HEIC), JPEG, PNG or WebP.` } : { done: count })}`;
 });
+
+// Tap a photo to see it full screen. Arrows move through the others, Esc or a tap closes it.
+const shots = [...document.querySelectorAll('a.zoom')];
+if (shots.length) {
+  const view = document.createElement('dialog'), img = document.createElement('img');
+  view.className = 'view';
+  const button = (label, text, className, work) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = className; b.setAttribute('aria-label', label); b.addEventListener('click', (e) => { e.stopPropagation(); work(); }); return b; };
+  let at = 0;
+  const show = (i) => { at = (i + shots.length) % shots.length; img.src = shots[at].href; img.alt = shots[at].querySelector('img').alt; };
+  view.append(img, button('Close', '×', 'shut', () => view.close()));
+  if (shots.length > 1) view.append(button('Previous photo', '‹', 'back', () => show(at - 1)), button('Next photo', '›', 'on', () => show(at + 1)));
+  document.body.append(view);
+  shots.forEach((a, i) => a.addEventListener('click', (e) => { e.preventDefault(); show(i); view.showModal(); }));
+  view.addEventListener('click', () => view.close());
+  view.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(at - 1); if (e.key === 'ArrowRight') show(at + 1); });
+}

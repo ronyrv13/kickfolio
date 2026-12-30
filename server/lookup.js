@@ -16,7 +16,7 @@ export async function lookup(code) {
       const p = await ask(`https://${shop}${path}.js`);
       const images = (p.images ?? []).map((i) => new URL(i, `https://${shop}`)).filter((u) => u.hostname === shop || u.hostname === 'cdn.shopify.com').map((u) => u.href).slice(0, 4);
       return { title: String(p.title), page: `https://${shop}${path}`, images };
-    } catch { /* try the next shop */ }
+    } catch (e) { console.error('shop lookup:', e.message); /* try the next shop */ }
   }
   return null;
 }

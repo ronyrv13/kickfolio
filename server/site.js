@@ -4,12 +4,17 @@ import { asset } from './assets.js';
 import { getCookie, setCookie } from 'hono/cookie';
 import { all, cost, one, publicData, run } from './db.js';
 import { hasGallery, smudges } from './gallery.js';
+import { tell, tellLike } from './notify.js';
 import { googleReady, ip, limited, secure, session, signOut } from './auth.js';
 
 const html = (name) => readFileSync(new URL(`../web/${name}.html`, import.meta.url), 'utf8').replace(/(?<=(?:src|href)=")\/(?:site|money)\.(?:js|css)(?=")/g, asset);
 const page = html('index'), privacy = html('privacy');
 const sentOffer = (o) => ({ offer: o.offer_inr, name: o.name, note: o.note ?? '', photos: Boolean(o.wants_photos) });
 const safeJson = (v) => JSON.stringify(v).replace(/[<\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
+const signedName = (email) => email && (one('SELECT name FROM accounts WHERE email = ?', email)?.name || 'Someone signed in with Google');
+const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
+const called = (s) => [s.model, s.nickname].filter(Boolean).join(' ');
 
 export function siteRoutes(app) {
   app.get('/', (c) => {
@@ -36,7 +41,7 @@ export function siteRoutes(app) {
       who = randomUUID();
       setCookie(c, 'kf_visitor', who, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 34_560_000, secure: Boolean(secure(c)) });
     }
-    if (on) run('INSERT OR IGNORE INTO likes (shoe_id, visitor) VALUES (?, ?)', shoe, who);
+    if (on) { if (run('INSERT OR IGNORE INTO likes (shoe_id, visitor) VALUES (?, ?)', shoe, who).changes) tellLike(c, called(one('SELECT model, nickname FROM shoes WHERE id = ?', shoe)), signedName(session(c)?.who)); }
     else run('DELETE FROM likes WHERE shoe_id = ? AND visitor = ?', shoe, who);
     return c.json({ likes: one('SELECT count(*) AS n FROM likes WHERE shoe_id = ?', shoe).n });
   });
@@ -47,6 +52,7 @@ export function siteRoutes(app) {
     if (!body || body.length > 1000) return c.json({ error: 'Write something first, up to 1,000 characters.' }, 400);
     if (limited(`note ${ip(c)}`, 4, 600_000)) return c.json({ error: 'That is a lot of notes. Try again in ten minutes.' }, 429);
     run('INSERT INTO comments (display_name, body) VALUES (?, ?)', name || null, body);
+    tell(c, '📝 New guestbook note', `${name || 'Someone who left no name'} wrote in your guestbook.`, [['Name', name], ['Note', body]], 'Approve it in the admin, under Notes.');
     return c.json({ ok: true });
   });
   // Both of these need a Google account, so the email address is real and nobody can write in another person's name.
@@ -56,7 +62,8 @@ export function siteRoutes(app) {
     const who = person(c); if (!who) return c.json({ error: 'Sign in with Google first.' }, 401);
     if (limited(`access ${who}`, 5, 3600_000)) return c.json({ error: 'That is enough for now. Try again later.' }, 429);
     const b = await c.req.json().catch(() => ({}));
-    run('INSERT OR IGNORE INTO access_requests (email, note) VALUES (?, ?)', who, line(b.note, 300) || null);
+    if (run('INSERT OR IGNORE INTO access_requests (email, note) VALUES (?, ?)', who, line(b.note, 300) || null).changes)
+      tell(c, '🔑 New request', `${signedName(who)} asks to see what the collection cost.`, [['Name', signedName(who)], ['Message', line(b.note, 300)]], 'Approve or decline it in the admin, under Who sees prices.');
     return c.json({ asked: one('SELECT status FROM access_requests WHERE email = ?', who).status });
   });
   app.post('/api/offer', async (c) => {
@@ -69,6 +76,11 @@ export function siteRoutes(app) {
     // One offer per person and pair. The database decides, so a reload or a second tab cannot send another.
     const sent = run('INSERT INTO offers (pair_id, email, name, offer_inr, note, wants_photos) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (pair_id, email) DO NOTHING', b.pair, who, name, offer, line(b.note, 1000) || null, b.photos ? 1 : 0);
     const kept = sentOffer(one('SELECT * FROM offers WHERE pair_id = ? AND email = ?', b.pair, who));
+    if (sent.changes) {
+      const p = one('SELECT s.model, s.nickname, p.size_uk, p.ask_inr FROM pairs p JOIN shoes s ON s.id = p.shoe_id WHERE p.id = ?', b.pair);
+      tell(c, '💰 New offer', `${name} made an offer on a pair you have up for grabs.`, [['Name', name], ['Shoe', called(p)], ['Size', `UK ${p.size_uk}`], ['Offer', rupees(offer)],
+        ['Your price', p.ask_inr && rupees(p.ask_inr)], ['Message', line(b.note, 1000)], ['Original photos', b.photos ? 'Yes, please send them' : '']], 'See their email and answer in the admin, under Offers.');
+    }
     return sent.changes ? c.json({ sent: kept }) : c.json({ error: 'You have already sent an offer for this pair.', sent: kept }, 409);
   });
   app.post('/auth/out', (c) => { signOut(c); return c.redirect('/'); });

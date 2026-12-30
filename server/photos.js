@@ -13,6 +13,14 @@ sharp.cache(false);
 // Only the pixels are kept. The upload itself is never saved, and re-encoding drops all metadata:
 // GPS position, date, phone model, serial numbers, captions and the hidden preview picture.
 export const openPhoto = async (input) => sharp(isHeic(input) ? await fromHeic(input) : input, { limitInputPixels: 80_000_000 }).rotate();
+// A picture that belongs to a story and not to any shoe. The 0 at the front is a shoe number that never exists.
+export async function savePicture(input) {
+  const name = `0-${randomBytes(6).toString('hex')}`, img = await openPhoto(input);
+  await img.clone().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 84 }).toFile(join(MEDIA, `${name}.webp`));
+  await img.clone().resize(560, 560, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toFile(join(MEDIA, `${name}-s.webp`));
+  return name;
+}
+export const dropPicture = (name) => Promise.all(['', '-s'].map((x) => rm(join(MEDIA, `${name}${x}.webp`), { force: true })));
 export async function addPhoto(shoeId, input, { kind, credit = null, alt = null }) {
   const name = `${shoeId}-${randomBytes(6).toString('hex')}`;
   const img = await openPhoto(input);
@@ -93,7 +101,7 @@ export async function turnPhoto(id) {
   if (i.side) await rm(join(MEDIA, `${i.side}-c.webp`), { force: true });
 }
 export function boxPhoto(id) {
-  const i = one('SELECT shoe_id FROM images WHERE id = ? AND cut = 1', id);
+  const i = one('SELECT shoe_id FROM images WHERE id = ?', id);
   if (i) tx(() => { run('UPDATE images SET in_box = 0 WHERE shoe_id = ?', i.shoe_id); run('UPDATE images SET in_box = 1 WHERE id = ?', id); });
   return Boolean(i);
 }

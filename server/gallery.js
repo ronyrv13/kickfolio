@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { limited, session } from './auth.js';
 import { DATA, all, one, run } from './db.js';
+import { tell, tellLike } from './notify.js';
 import { openPhoto } from './photos.js';
 
 export const GALLERY = join(DATA, 'gallery');
@@ -19,6 +20,7 @@ const talk = (photo, who) => ({
   liked: Boolean(one('SELECT 1 AS ok FROM gallery_likes WHERE photo_id = ? AND email = ?', photo, who)),
   comments: all("SELECT name, body, CASE WHEN status = 'approved' THEN reply END AS reply, created_at AS at, status = 'pending' AS waiting FROM gallery_comments WHERE photo_id = ? AND (status = 'approved' OR (status = 'pending' AND email = ?)) ORDER BY id", photo, who),
 });
+const photoName = (id) => { const t = one('SELECT caption FROM gallery WHERE id = ?', id)?.caption; return t ? `Gallery photo “${t}”` : 'A gallery photo'; };
 export const hasGallery = () => Boolean(one('SELECT 1 AS ok FROM gallery LIMIT 1'));
 
 // What signed-out visitors get: the photo shrunk to a dozen dots and smeared here on the server, so there is no detail left to bring back.
@@ -57,7 +59,7 @@ export function galleryRoutes(app) {
   });
   write('/api/gallery/like', (c, b, who) => {
     if (limited(`glike ${who}`, 60, 60_000)) return c.json({ error: 'Slow down a little.' }, 429);
-    if (b.on) run('INSERT OR IGNORE INTO gallery_likes VALUES (?, ?)', b.photo, who); else run('DELETE FROM gallery_likes WHERE photo_id = ? AND email = ?', b.photo, who);
+    if (b.on) { if (run('INSERT OR IGNORE INTO gallery_likes VALUES (?, ?)', b.photo, who).changes) tellLike(c, photoName(b.photo), one('SELECT name FROM accounts WHERE email = ?', who)?.name || 'Someone signed in with Google'); } else run('DELETE FROM gallery_likes WHERE photo_id = ? AND email = ?', b.photo, who);
   });
   write('/api/gallery/comment', (c, b, who) => {
     const name = String(b.name ?? '').trim().slice(0, 60), body = String(b.text ?? '').trim();
@@ -65,6 +67,7 @@ export function galleryRoutes(app) {
     if (!body || body.length > 500) return c.json({ error: 'Write something first, up to 500 characters.' }, 400);
     if (limited(`gcomment ${who}`, 10, 3600_000)) return c.json({ error: 'That is a lot of comments. Try again in an hour.' }, 429);
     run('INSERT INTO gallery_comments (photo_id, email, name, body) VALUES (?, ?, ?, ?)', b.photo, who, name, body);
+    tell(c, '💬 New comment', `${name} commented on one of your gallery photos.`, [['Name', name], ['Photo', one('SELECT caption FROM gallery WHERE id = ?', b.photo).caption || `Number ${one('SELECT count(*) AS n FROM gallery WHERE (position, id) <= (SELECT position, id FROM gallery WHERE id = ?)', b.photo).n} in the gallery`], ['Comment', body]], 'Approve or reply in the admin, under Notes.');
   });
   // No ".webp" in the address, so Cloudflare does not keep a copy. The browser may, but has to ask here before using it.
   app.get('/gallery/:id{[0-9]+}/:size{small|large}', async (c) => {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+import { stir } from './stir.js';
 import { W, H, D, LID, endTexture, markMaterial } from './box.js';
 
 const GAP = 0.05, DROP = 17, FLOOR = 0.07;
@@ -153,12 +154,9 @@ export function createWall(canvas, pairs, { still, top, onKick, onCount }) {
     const hit = ray.intersectObjects([bodies, lids])[0];
     return hit && t[hit.instanceId] === 1 ? hit.instanceId : -1;
   }
-  canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    hover = pick(e); canvas.classList.toggle('is-hit', hover >= 0);
-  });
-  canvas.addEventListener('pointerleave', () => { hover = -1; });
-  canvas.addEventListener('click', (e) => { const i = pick(e); if (i >= 0) onKick(pairs[i], () => { speed[i] = 13; }); });
+  // boxes slide out under the mouse, and under a finger
+  stir(canvas, ({ x, y, finger }) => { hover = pick({ clientX: x, clientY: y }); if (!finger) canvas.classList.toggle('is-hit', hover >= 0); }, () => { hover = -1; });
+  canvas.addEventListener('click', (e) => { const i = pick(e); if (i >= 0) onKick(pairs[i], () => { speed[i] = 13; }, e); });
 
   new ResizeObserver(resize).observe(canvas);
   resize();
@@ -168,5 +166,5 @@ export function createWall(canvas, pairs, { still, top, onKick, onCount }) {
     running = on;
   }).observe(canvas);
 
-  return { resize, set(count, close) { target = count; focus = close; } };
+  return { resize, at: (x, y) => pick({ clientX: x, clientY: y }), set(count, close) { target = count; focus = close; } };
 }
